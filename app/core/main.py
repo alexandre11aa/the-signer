@@ -36,6 +36,7 @@ class SignRequest(BaseModel):
     position: int = Field(ge=1, le=9)         # 3x3 grid, 1 = top-left, 9 = bottom-right
     style: str                                # "default" | "adobe" | "custom"
     logo_b64: str | None = None               # PNG 264x264, only for style "custom"
+    include_date: bool = True                 # date and time in the visible stamp
     tz_offset_minutes: int = Field(default=0, ge=-840, le=840)  # client's offset from UTC
 
 
@@ -148,7 +149,7 @@ async def sign(request: Request):
             signed = await asyncio.wait_for(
                 run_in_threadpool(sign_pdf, pdf, pfx, payload.password,
                                   payload.pages, payload.position, payload.style, logo,
-                                  payload.tz_offset_minutes, report),
+                                  payload.tz_offset_minutes, report, payload.include_date),
                 timeout=config.SIGN_TIMEOUT_SECONDS)
             item = {"pdf": base64.b64encode(signed).decode("ascii")}
         except asyncio.TimeoutError:

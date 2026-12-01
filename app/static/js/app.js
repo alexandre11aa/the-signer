@@ -10,7 +10,7 @@ const STAMP_SIZE = {            // PDF points
   custom: { width: 208, height: 52 },   // same layout as Adobe, different symbol
 };
 const STAMP_MARGIN = 20;
-const MAX_PAGES_TO_SIGN = 100;
+const MAX_PAGES_TO_SIGN = 250;
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const LOGO_PIXELS = 264;             // custom style image must be exactly 264x264 PNG
 
@@ -92,6 +92,10 @@ function fileToBase64(file) {
 
 function pagesText() {
   return form.elements["pages-mode"].value === "all" ? "all" : pagesInput.value;
+}
+
+function includeDate() {
+  return form.elements["show-date"].value === "yes";
 }
 
 /** Same rules as the backend parse_pages. Returns a Set of 1-based pages, or null if invalid. */
@@ -221,8 +225,9 @@ function buildStampContent(style) {
     for (let n = 0; n < count; n++) col.append(line());
     return col;
   };
-  if (style === "adobe" || style === "custom") stamp.append(column(2, "name"), column(3));
-  else stamp.append(column(3));
+  const details = includeDate() ? 3 : 2;   // the date is the last line
+  if (style === "adobe" || style === "custom") stamp.append(column(2, "name"), column(details));
+  else stamp.append(column(details));
 }
 
 function updateOverlay() {
@@ -375,7 +380,7 @@ form.addEventListener("change", (event) => {
     logoField.hidden = !custom;
     logoInput.required = custom;
   }
-  if (event.target.name === "position" || event.target.name === "style") updateOverlay();
+  if (["position", "style", "show-date"].includes(event.target.name)) updateOverlay();
 });
 
 /** Accepts only a PNG of exactly 264x264 (the server checks again). */
@@ -451,6 +456,7 @@ form.addEventListener("submit", async (event) => {
       pages: pagesText(),
       position: Number(form.elements.position.value),
       style: form.elements.style.value,
+      include_date: includeDate(),
       // Minutes east of UTC (e.g. -180 for UTC-03:00), so the stamp shows the user's local time.
       tz_offset_minutes: -new Date().getTimezoneOffset(),
     };

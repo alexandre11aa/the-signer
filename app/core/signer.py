@@ -146,7 +146,7 @@ def load_custom_logo(data: bytes) -> Image.Image:
 
 
 def _build_style(style: str, signer_name: str, custom_logo: Image.Image | None = None,
-                tz_offset_minutes: int = 0):
+                tz_offset_minutes: int = 0, include_date: bool = True):
     if style in ("adobe", "custom"):
         # "custom" uses the Adobe layout; only the symbol image changes.
         symbol = custom_logo if custom_logo is not None else Image.open(ADOBE_LOGO_PATH).convert("RGBA")
@@ -168,13 +168,17 @@ def _build_style(style: str, signer_name: str, custom_logo: Image.Image | None =
         params = {
             "wrapped_name": wrap_text(signer_name),
             "details": ("Assinado de forma digital\n"
-                        + wrap_text(f"por {signer_name}", 22)
-                        + f"\nDados: {adobe_date(tz_offset_minutes)}"),
+                        + wrap_text(f"por {signer_name}", 22)),
         }
+        if include_date:
+            params["details"] += f"\nDados: {adobe_date(tz_offset_minutes)}"
         return stamp_style, params, (ADOBE_WIDTH, ADOBE_HEIGHT)
 
+    stamp_text = "Assinado de forma digital por\n%(signer)s"
+    if include_date:
+        stamp_text += "\nDados: %(ts)s"
     stamp_style = TextStampStyle(
-        stamp_text="Assinado de forma digital por\n%(signer)s\nDados: %(ts)s",
+        stamp_text=stamp_text,
         text_box_style=TextBoxStyle(font_size=8),
         border_width=0,
         background_opacity=0,
@@ -208,7 +212,7 @@ def normalize_hybrid_xref(pdf_bytes: bytes) -> bytes:
 
 def sign_pdf(pdf_bytes: bytes, pfx_bytes: bytes, password: str,
              pages: str, position: int, style: str, logo: bytes | None = None,
-             tz_offset_minutes: int = 0, progress=None) -> bytes:
+             tz_offset_minutes: int = 0, progress=None, include_date: bool = True) -> bytes:
     """One visible signature per selected page, as chained incremental updates.
     `progress(done, total)` is called from this thread before the first page and after each one."""
     total, encrypted = count_pages(pdf_bytes)
@@ -224,7 +228,7 @@ def sign_pdf(pdf_bytes: bytes, pfx_bytes: bytes, password: str,
             raise UserInputError("invalid_logo")
         custom_logo = load_custom_logo(logo)
     stamp_style, params, (width, height) = _build_style(
-        style, signer_name, custom_logo, tz_offset_minutes)
+        style, signer_name, custom_logo, tz_offset_minutes, include_date)
 
     pdf_bytes = normalize_hybrid_xref(pdf_bytes)
     reader = PdfReader(io.BytesIO(pdf_bytes))

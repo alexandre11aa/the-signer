@@ -26,7 +26,8 @@ Assinar um PDF com certificado digital normalmente exige o Adobe Acrobat ou ferr
 3. indicar **quais páginas** assinar (ex.: `1,3,5-8` ou `all`);
 4. escolher **onde** a assinatura aparece na página (grade 3×3);
 5. escolher o **estilo** (padrão, Adobe ou personalizado; neste último você envia um PNG de 264×264 px que ocupa o lugar do símbolo da Adobe);
-6. baixar o PDF assinado.
+6. escolher se a **data e hora** aparecem na assinatura visível;
+7. baixar o PDF assinado.
 
 A prioridade do projeto é **não reter nada**: nem o PDF, nem o certificado, nem a senha, nem em disco, nem em banco, nem em logs.
 
@@ -137,7 +138,7 @@ Verificado: `docker diff` não mostra nenhuma alteração no container após ass
 
 ### Proteções da API e do navegador
 
-- **Limites:** corpo de 40 MB, PDF de 25 MB, certificado de 256 KB, 100 páginas por operação, timeout de 60 s.
+- **Limites:** corpo de 40 MB, PDF de 25 MB, certificado de 256 KB, 250 páginas por operação, timeout de 60 s.
 - **Sem documentação exposta:** `/docs`, `/redoc` e `/openapi.json` estão desativados.
 - **Cabeçalhos em todas as respostas:**
   - `Content-Security-Policy` restritiva (`default-src 'none'`; scripts, estilos e conexões só da própria origem; sem `frame-ancestors`);
@@ -184,6 +185,7 @@ Assina e devolve o PDF (`application/pdf`).
   "pages": "1,3,5-8",
   "position": 9,
   "style": "adobe",
+  "include_date": true,
   "logo_b64": "<PNG 264x264 em base64; só para style \"custom\">"
 }
 ```
@@ -193,6 +195,7 @@ Assina e devolve o PDF (`application/pdf`).
 | `pages` | `"all"`, `"*"` ou lista/intervalos como `"1,3,5-8"` (páginas contadas a partir de 1) |
 | `position` | `1` a `9`, grade 3×3: `1` canto superior esquerdo … `5` centro … `9` canto inferior direito |
 | `style` | `"default"`, `"adobe"` ou `"custom"` |
+| `include_date` | `true` (padrão) mostra data e hora no carimbo visível; `false` as omite. A assinatura digital não muda. |
 | `logo_b64` | Obrigatório com `style: "custom"`, ignorado nos outros. Deve ser um **PNG de exatamente 264×264 px** (até 512 KB). O formato e as dimensões são verificados no servidor pelo cabeçalho do arquivo, antes de decodificar os pixels, e a imagem existe só em memória. No estilo personalizado a imagem ocupa o mesmo lugar do símbolo da Adobe, com o mesmo layout. |
 
 ### Códigos de erro
@@ -204,7 +207,7 @@ Assina e devolve o PDF (`application/pdf`).
 | `encrypted_pdf` | PDF protegido |
 | `invalid_pages` | Formato de páginas inválido |
 | `pages_out_of_range` | Página fora do intervalo do documento |
-| `too_many_pages` | Mais de 100 páginas na operação |
+| `too_many_pages` | Mais de 250 páginas na operação |
 | `payload_too_large` | Corpo acima do limite (HTTP 413) |
 | `invalid_file_size` | Arquivo vazio ou maior que o limite |
 | `invalid_base64` | Base64 inválido |
@@ -274,7 +277,7 @@ Os limites ficam em `app/core/config.py`:
 | `MAX_PFX_BYTES` | 256 KB | Certificado decodificado |
 | `MAX_LOGO_BYTES` | 512 KB | Imagem do estilo personalizado, decodificada |
 | `CUSTOM_LOGO_PIXELS` | 264 × 264 | Tamanho exato exigido para a imagem personalizada |
-| `MAX_PAGES_TO_SIGN` | 100 | Páginas por operação |
+| `MAX_PAGES_TO_SIGN` | 250 | Páginas por operação |
 | `SIGN_TIMEOUT_SECONDS` | 60 | Tempo máximo de assinatura |
 | `STAMP_WIDTH`, `STAMP_HEIGHT`, `STAMP_MARGIN` | 210, 60, 20 | Geometria da assinatura no estilo padrão (pontos PDF) |
 
